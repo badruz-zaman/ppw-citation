@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+hasil_slr/cache/
+.git/
+.gitignore
+*.md

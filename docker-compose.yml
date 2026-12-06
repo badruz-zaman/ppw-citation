@@ -1,0 +1,10 @@
+services:
+  citation-analysis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "9003:8501"
+    environment:
+      - TZ=Asia/Jakarta

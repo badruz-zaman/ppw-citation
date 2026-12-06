@@ -1,0 +1,12 @@
+{
+  "tahun_mulai": 2016,
+  "tahun_akhir": 2026,
+  "scopus": "TITLE-ABS-KEY((\"text classification\" OR \"news classification\") AND \"TF-IDF\" AND (\"Support Vector Machine\" OR \"SVM\" OR \"Multinomial Naive Bayes\" OR \"Naive Bayes\") AND (\"BBC News\" OR \"SMOTE\")) AND (DOCTYPE(ar) OR DOCTYPE(cp)) AND LANGUAGE(english)",
+  "wos": "TS=(\"text classification\" OR \"news classification\") AND TS=\"TF-IDF\" AND TS=(\"Support Vector Machine\" OR SVM OR \"Multinomial Naive Bayes\" OR \"Naive Bayes\") AND TS=(\"BBC News\" OR SMOTE)",
+  "sciencedirect": [
+    {
+      "title": "\"text classification\" OR \"news classification\" OR \"BBC News\"",
+      "qs": "\"TF-IDF\" AND (\"Support Vector Machine\" OR \"SVM\" OR \"Naive Bayes\") AND (\"BBC News\" OR \"SMOTE\")"
+    }
+  ]
+}
