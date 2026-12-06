@@ -273,7 +273,7 @@ def _load_all_data() -> dict:
     edges_df = _read_csv_smart(base_dir / "hasil_graf" / "relasi_sitasi_graf.csv")
     summary = json.loads((base_dir / "hasil_graf" / "ringkasan_graf.json").read_text(encoding="utf-8"))
     net_payload = json.loads((base_dir / "hasil_referensi" / "citation_network_data.json").read_text(encoding="utf-8"))
-    kw_text = (base_dir / "Kata_Kunci_Proposal.txt").read_text(encoding="utf-8")
+    kw_text = (base_dir / "kata_kunci.txt").read_text(encoding="utf-8")
     png_path = base_dir / "hasil_graf" / "graf_sitasi_referensi.png"
 
     DG = nx.DiGraph()

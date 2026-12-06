@@ -3,7 +3,7 @@
 Folder ini berisi seluruh rangkaian alur tugas:
 1. **Ekstraksi Kata Kunci dari Abstrak Proposal:**
    Sumber: `D:\Mata Kuliah\Semester 5\Metopenn\BBC News\Proposal\24-140_Badruz Zaman Ash Sholih_Proposal.pdf`
-   Kata Kunci: *Klasifikasi Teks, BBC News, TF-IDF, Support Vector Machine, Multinomial Naive Bayes, SMOTE* (tersimpan di [`Kata_Kunci_Proposal.txt`](Kata_Kunci_Proposal.txt) & [`kueri.py`](kueri.py)).
+   Kata Kunci: *Klasifikasi Teks, BBC News, TF-IDF, Support Vector Machine, Multinomial Naive Bayes, SMOTE* (tersimpan di [`kata_kunci.txt`](kata_kunci.txt) & [`kueri.py`](kueri.py)).
 2. **Crawling Metadata Jurnal (`slr_fetch.py`):**
    Mengambil 26 rekaman (23 Scopus + 3 WoS) $\to$ **24 artikel unik** (2 duplikat dihapus, 21/24 abstrak terisi) di [`hasil_slr/`](hasil_slr/).
 3. **Ekstraksi Daftar Referensi per Jurnal (`extract_references.py`):**
