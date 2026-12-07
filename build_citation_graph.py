@@ -79,7 +79,7 @@ def classify_node(DG: nx.DiGraph, node_id: str) -> str:
     if info.get("is_crawled"):
         return "Jurnal Hasil Crawling"
     if DG.in_degree(node_id) >= 2:
-        return "Referensi Bersama (>=2 Sitasi)"
+        return "Referensi Ko-Sitasi (>=2 Sitasi)"
     return "Referensi Tunggal"
 
 
@@ -338,7 +338,7 @@ def generate_interactive_vis_html(
     <div class="graph-legend">
       <div class="legend-item"><span class="dot" style="background:#f59e0b; border: 1.5px solid #b45309;"></span> <b>Rank #1 PageRank (Otoritas Tertinggi)</b></div>
       <div class="legend-item"><span class="dot" style="background:#10b981; border: 1.5px solid #047857;"></span> <b>Jurnal Hasil Crawling</b></div>
-      <div class="legend-item"><span class="dot" style="background:#38bdf8; border: 1.5px solid #0369a1;"></span> <b>Referensi Bersama (&ge;2 Sitasi Masuk)</b></div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8; border: 1.5px solid #0369a1;"></span> <b>Referensi Ko-Sitasi (&ge;2 Sitasi Masuk)</b></div>
       <div class="legend-item"><span class="dot" style="background:#cbd5e1; border: 1.5px solid #64748b;"></span> <b>Referensi Tunggal</b></div>
     </div>
     <div id="mynetwork"></div>

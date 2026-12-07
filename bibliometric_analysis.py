@@ -81,9 +81,9 @@ def compute_co_citation_groups(
 
     df = pd.DataFrame(rows)
 
-    # Bangun graf tak-berarah dari Top 18 kelompok teratas agar struktur klik/klaster terlihat jelas
+    # Bangun graf tak-berarah dari kelompok teratas agar perubahan threshold 1..4 tampak jelas di graf
     G = nx.Graph()
-    top_for_vis = valid_groups[:18]
+    top_for_vis = valid_groups[:150]
     pair_weights: Counter[tuple[str, str]] = Counter()
     node_freq: Counter[str] = Counter()
 
@@ -191,9 +191,9 @@ def compute_bibliographic_coupling_groups(
 
     df = pd.DataFrame(rows)
 
-    # Bangun graf tak-berarah dari Top 18 kelompok teratas
+    # Bangun graf tak-berarah dari kelompok teratas agar perubahan threshold 1..4 tampak jelas di graf
     G = nx.Graph()
-    top_for_vis = valid_groups[:18]
+    top_for_vis = valid_groups[:150]
     pair_weights: Counter[tuple[str, str]] = Counter()
 
     for comb, shared_refs in top_for_vis:

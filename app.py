@@ -168,8 +168,22 @@ def _apply_custom_css() -> None:
 
             /* ── Styling Tab Streamlit (st.tabs) ── */
             div[data-baseweb="tab-list"] {
-                gap: 8px;
+                gap: 0.5rem !important;
                 border-bottom: 2px solid #e0ddd7 !important;
+                overflow: visible !important;
+                mask-image: none !important;
+                -webkit-mask-image: none !important;
+            }
+            div[data-baseweb="tab-list"]::before,
+            div[data-baseweb="tab-list"]::after,
+            [data-testid="stTabs"] div[role="tablist"]::before,
+            [data-testid="stTabs"] div[role="tablist"]::after,
+            [data-testid="stTabs"] > div::before,
+            [data-testid="stTabs"] > div::after {
+                display: none !important;
+                content: none !important;
+                background: none !important;
+                background-image: none !important;
             }
             button[data-baseweb="tab"],
             button[data-baseweb="tab"] * {
@@ -177,11 +191,11 @@ def _apply_custom_css() -> None:
                 color: #555555 !important;
                 -webkit-text-fill-color: #555555 !important;
                 font-weight: 600 !important;
-                font-size: 0.9rem !important;
+                font-size: 0.84rem !important;
                 background: transparent !important;
             }
             button[data-baseweb="tab"] {
-                padding: 0.5rem 1rem !important;
+                padding: 0.45rem 0.65rem !important;
             }
             button[data-baseweb="tab"][aria-selected="true"],
             button[data-baseweb="tab"][aria-selected="true"] * {
@@ -193,10 +207,14 @@ def _apply_custom_css() -> None:
                 border-bottom: 2px solid #141425 !important;
             }
 
-            /* ── Styling TextInput, Selectbox, Radio & Expander (Kotak Putih, Teks Hitam) ── */
+            /* ── Styling TextInput, Selectbox, Radio, Slider & Expander (Kotak Putih, Teks Hitam) ── */
             .stTextInput label p,
             .stSelectbox label p,
             .stRadio label p,
+            .stSlider label p,
+            [data-testid="stSlider"] label p,
+            [data-testid="stSliderTickBarMin"],
+            [data-testid="stSliderTickBarMax"],
             div[data-testid="stRadio"] * {
                 color: #111111 !important;
                 -webkit-text-fill-color: #111111 !important;
@@ -204,7 +222,9 @@ def _apply_custom_css() -> None:
             }
             .stTextInput label p,
             .stSelectbox label p,
-            .stRadio > label p {
+            .stRadio > label p,
+            .stSlider > label p,
+            [data-testid="stSlider"] > label p {
                 font-weight: 700 !important;
             }
             div[data-baseweb="input"],
@@ -303,13 +323,21 @@ def _compute_bibliometric_cached(
     k: int,
     scope: str,
     min_val: int,
-) -> tuple[pd.DataFrame, str]:
+) -> tuple[pd.DataFrame, str, int, int]:
     if mode == "cocitation":
         df, G_bib = compute_co_citation_groups(_DG, k=k, min_freq=min_val)
     else:
         df, G_bib = compute_bibliographic_coupling_groups(_DG, k=k, scope=scope, min_shared=min_val)
     html_str = generate_bibliometric_vis_html(G_bib, mode=mode, k=k, height=540)
-    return df, html_str
+    return df, html_str, G_bib.number_of_nodes(), G_bib.number_of_edges()
+
+
+@st.cache_data
+def _compute_top_bib_summary(_DG: nx.DiGraph) -> tuple[int, int]:
+    """Hitung ringkasan jumlah pasangan Ko-Sitasi (>=2) dan Bibliographic Coupling (>=2)."""
+    df_cocit, _ = compute_co_citation_groups(_DG, k=2, min_freq=2)
+    df_bib, _ = compute_bibliographic_coupling_groups(_DG, k=2, scope="all", min_shared=2)
+    return len(df_cocit), len(df_bib)
 
 
 def main() -> None:
@@ -330,11 +358,8 @@ def main() -> None:
     pagerank = data["pagerank"]
 
     with st.sidebar:
-        st.markdown("### Info Tugas")
         st.markdown(
-            "**Sumber Kata Kunci:**\n"
-            "Proposal BBC News (`24-140_Badruz Zaman Ash Sholih_Proposal.pdf`)\n\n"
-            "**Kata Kunci Abstrak:**\n"
+            "**Kata Kunci:**\n"
             "- Klasifikasi Teks\n"
             "- BBC News\n"
             "- TF-IDF\n"
@@ -342,22 +367,71 @@ def main() -> None:
             "- Multinomial Naive Bayes\n"
             "- SMOTE"
         )
-        max_vis_nodes = st.slider(
-            "Jumlah Simpul di Graf Interaktif",
-            min_value=20,
-            max_value=min(250, DG.number_of_nodes()),
-            value=min(100, DG.number_of_nodes()),
-            step=10,
-            help="Memprioritaskan jurnal hasil crawling, referensi bersama (>=2 sitasi), dan skor PageRank tertinggi.",
+
+        st.markdown("---")
+        bib_mode_label = st.radio(
+            "Pilih Jenis Graf Analisis:",
+            options=[
+                "Ko-Sitasi (Co-Citation)",
+                "Bibliographic Coupling",
+                "Sitasi Berarah (Jurnal -> Referensi)",
+            ],
         )
+
+        if bib_mode_label.startswith("Sitasi Berarah"):
+            mode_key = "directed"
+            scope_key = "all"
+            min_val = 2
+            k_val = 2
+            max_vis_nodes = st.slider(
+                "Number of Nodes (Simpul):",
+                min_value=20,
+                max_value=min(250, DG.number_of_nodes()),
+                value=min(100, DG.number_of_nodes()),
+                step=10,
+                help="Parameter Biblioshiny: membatasi jumlah simpul teratas (jurnal crawling, Ko-Sitasi terbanyak, dan PageRank tertinggi).",
+            )
+        else:
+            max_vis_nodes = min(100, DG.number_of_nodes())
+            is_cocit = bib_mode_label.startswith("Ko-Sitasi")
+            mode_key = "cocitation" if is_cocit else "bibcoupling"
+            if is_cocit:
+                scope_key = "all"
+                strength_label = "Min. Link Strength (Ko-Sitasi):"
+                strength_help = "Parameter VOSviewer (Min. link strength): frekuensi minimal pasangan/kelompok referensi dikutip bersamaan."
+            else:
+                scope_label = st.radio(
+                    "Cakupan Unit Analisis:",
+                    options=["Seluruh Jaringan Graf (Top 38 Penyitasi)", "Hanya 24 Jurnal Hasil Crawling"],
+                )
+                scope_key = "all" if scope_label.startswith("Seluruh") else "crawled"
+                strength_label = "Min. Link Strength (Coupling):"
+                strength_help = "Parameter VOSviewer (Min. link strength): jumlah minimal referensi sama yang dikutip oleh jurnal."
+
+            min_val = st.slider(
+                strength_label,
+                min_value=1,
+                max_value=4,
+                value=2,
+                step=1,
+                help=strength_help,
+            )
+            k_val = st.slider(
+                "Orde Relasi (k-Tuple):",
+                min_value=2,
+                max_value=5,
+                value=2,
+                step=1,
+                help="Jumlah item dalam satu relasi (k=2 pasangan standar VOSviewer/Biblioshiny; k=3..5 untuk kelompok lebih besar).",
+            )
 
     st.markdown(
         """
         <div class="hero">
-            <div class="hero-kicker">TUGAS JURNAL — NETWORK ANALYSIS REFERENSI</div>
-            <h1>Jaringan Sitasi &amp; Referensi Proposal BBC News</h1>
+            <div class="hero-kicker">PPW - Citation and Bibliographic</div>
+            <h1>Sitasi dan Referensi BBC News</h1>
             <p class="hero-subtitle">
-                Crawling Scopus &amp; Web of Science berdasarkan kata kunci abstrak proposal, ekstraksi daftar referensi per jurnal, serta analisis graf &amp; PageRank.
+                Crawling Scopus &amp; Web of Science berdasarkan kata kunci, ekstraksi daftar referensi per jurnal, serta analisis graf &amp; PageRank.
             </p>
             <div class="divider"></div>
         </div>
@@ -365,25 +439,31 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    m1, m2, m3, m4 = st.columns(4)
+    cocit_pair_cnt, bib_pair_cnt = _compute_top_bib_summary(DG)
+    m1, m2, m3, m4, m5 = st.columns(5)
     with m1:
         st.markdown(
-            f"""<div class="metric-pill">Jurnal Hasil Crawling<div class="metric-pill-val">{summary['crawled_papers']}</div></div>""",
+            f"""<div class="metric-pill">Jurnal Crawling<div class="metric-pill-val">{summary['crawled_papers']}</div></div>""",
             unsafe_allow_html=True,
         )
     with m2:
         st.markdown(
-            f"""<div class="metric-pill">Total Simpul (Nodes)<div class="metric-pill-val">{summary['total_nodes']}</div></div>""",
+            f"""<div class="metric-pill">Total Simpul<div class="metric-pill-val">{summary['total_nodes']}</div></div>""",
             unsafe_allow_html=True,
         )
     with m3:
         st.markdown(
-            f"""<div class="metric-pill">Total Sitasi (Edges)<div class="metric-pill-val">{summary['total_edges']}</div></div>""",
+            f"""<div class="metric-pill">Total Sitasi<div class="metric-pill-val">{summary['total_edges']}</div></div>""",
             unsafe_allow_html=True,
         )
     with m4:
         st.markdown(
-            f"""<div class="metric-pill">Referensi Bersama (&ge;2)<div class="metric-pill-val">{summary['shared_references_count']}</div></div>""",
+            f"""<div class="metric-pill">Ko-Sitasi (&ge;2)<div class="metric-pill-val">{cocit_pair_cnt}</div></div>""",
+            unsafe_allow_html=True,
+        )
+    with m5:
+        st.markdown(
+            f"""<div class="metric-pill">Bib. Coupling (&ge;2)<div class="metric-pill-val">{bib_pair_cnt}</div></div>""",
             unsafe_allow_html=True,
         )
 
@@ -399,22 +479,60 @@ def main() -> None:
     )
 
     st.markdown("<div class='divider'></div>", unsafe_allow_html=True)
-    st.subheader("Visualisasi Graf Berarah Hubungan Jurnal & Referensi")
+    st.subheader(f"Visualisasi Graf: {bib_mode_label}")
 
-    vis_html = generate_interactive_vis_html(DG, pagerank, max_nodes=max_vis_nodes, height=640)
-    components.html(vis_html, height=660)
+    if mode_key == "directed":
+        vis_html = generate_interactive_vis_html(DG, pagerank, max_nodes=max_vis_nodes, height=620)
+        components.html(vis_html, height=640)
+    else:
+        bib_df, bib_vis_html, bib_nodes_cnt, bib_edges_cnt = _compute_bibliometric_cached(
+            DG, mode_key, k_val, scope_key, min_val
+        )
 
-    with st.expander("Lihat Gambar Graf Statis Subgraf Inti (PNG Resolusi Tinggi)"):
-        if data["png_path"].exists():
-            st.image(str(data["png_path"]), width="stretch")
+        bm1, bm2, bm3, bm4 = st.columns(4)
+        with bm1:
+            st.markdown(
+                f"""<div class="metric-pill">Total Relasi (k-Tuple)<div class="metric-pill-val">{len(bib_df)}</div></div>""",
+                unsafe_allow_html=True,
+            )
+        with bm2:
+            st.markdown(
+                f"""<div class="metric-pill">Nodes (Simpul)<div class="metric-pill-val">{bib_nodes_cnt}</div></div>""",
+                unsafe_allow_html=True,
+            )
+        with bm3:
+            st.markdown(
+                f"""<div class="metric-pill">Links (Edges)<div class="metric-pill-val">{bib_edges_cnt}</div></div>""",
+                unsafe_allow_html=True,
+            )
+        with bm4:
+            st.markdown(
+                f"""<div class="metric-pill">Min. Link Strength<div class="metric-pill-val">&ge; {min_val} (k={k_val})</div></div>""",
+                unsafe_allow_html=True,
+            )
+
+        st.markdown("<div style='height: 0.7rem;'></div>", unsafe_allow_html=True)
+        if bib_df.empty:
+            st.warning(
+                f"Tidak ada relasi k={k_val} yang memenuhi Min. Link Strength >= {min_val}. "
+                "Turunkan nilai Min. Link Strength di sidebar (misal ke 1)."
+            )
+        else:
+            components.html(bib_vis_html, height=580)
+            with st.expander(f"Lihat Tabel Detail {bib_mode_label} (Min. Link Strength >= {min_val}, k={k_val})"):
+                st.dataframe(bib_df, hide_index=True, width="stretch")
+                st.download_button(
+                    f"Download Hasil {mode_key.upper()} (Min={min_val}, k={k_val}) CSV",
+                    data=bib_df.to_csv(index=False).encode("utf-8-sig"),
+                    file_name=f"hasil_{mode_key}_min{min_val}_k{k_val}.csv",
+                    mime="text/csv",
+                )
 
     st.markdown("<div class='divider'></div>", unsafe_allow_html=True)
-    tab1, tab2, tab3, tab_bib, tab4 = st.tabs([
+    tab1, tab2, tab3 = st.tabs([
         f"Jurnal Hasil Crawling ({len(crawled_df)})",
         f"Referensi per Jurnal ({len(refs_df)})",
         f"Semua Peringkat Graf ({len(ranking_df)})",
-        "Ko-Sitasi & Bibliographic Coupling (2-5)",
-        "Kata Kunci & Metodologi",
     ])
 
     with tab1:
@@ -454,89 +572,6 @@ def main() -> None:
             file_name="peringkat_pagerank_graf.csv",
             mime="text/csv",
         )
-
-    with tab_bib:
-        st.markdown("### Analisis Ko-Sitasi & Bibliographic Coupling Multi-Orde (2, 3, 4, 5 Jurnal)")
-        c_mode, c_k = st.columns([1.4, 1.0])
-        with c_mode:
-            bib_mode_label = st.radio(
-                "Pilih Jenis Analisis:",
-                options=[
-                    "Ko-Sitasi (Co-Citation) — Referensi yang Dikutip Bersama",
-                    "Bibliographic Coupling — Jurnal dengan Daftar Pustaka Sama",
-                ],
-                horizontal=False,
-            )
-        with c_k:
-            k_val = st.radio(
-                "Jumlah Jurnal per Kelompok (Orde):",
-                options=[2, 3, 4, 5],
-                horizontal=True,
-                help="Pilih apakah ingin menganalisis keterhubungan 2, 3, 4, atau 5 jurnal/referensi sekaligus.",
-            )
-
-        is_cocit = bib_mode_label.startswith("Ko-Sitasi")
-        mode_key = "cocitation" if is_cocit else "bibcoupling"
-
-        if is_cocit:
-            scope_key = "all"
-            min_val = st.slider(
-                "Minimal Frekuensi Dikutip Bersamaan:",
-                min_value=1,
-                max_value=10,
-                value=2,
-                help="Minimal berapa kali kelompok berisi k referensi ini muncul bersamaan di daftar pustaka jurnal.",
-            )
-            st.info(
-                f"Menampilkan kelompok berisi **{k_val} jurnal/referensi** yang dikutip secara bersamaan "
-                f"(minimal muncul bareng **{min_val} kali**). Semakin tinggi nilainya, semakin erat kesatuan temanya."
-            )
-        else:
-            c_sc, c_ms = st.columns([1.2, 1.0])
-            with c_sc:
-                scope_label = st.radio(
-                    "Cakupan Jurnal yang Dianalisis:",
-                    options=["Hanya 24 Jurnal Hasil Crawling", "Seluruh Jaringan Graf (Top 38 Penyitasi)"],
-                    horizontal=False,
-                )
-                scope_key = "crawled" if scope_label.startswith("Hanya") else "all"
-            with c_ms:
-                min_val = st.slider(
-                    "Minimal Jumlah Referensi Sama:",
-                    min_value=1,
-                    max_value=5,
-                    value=1 if scope_key == "crawled" else 2,
-                    help="Minimal jumlah referensi identik yang sama-sama dikutip oleh kelompok berisi k jurnal ini.",
-                )
-            st.info(
-                f"Menampilkan kelompok berisi **{k_val} jurnal** yang sama-sama mengutip minimal **{min_val} referensi identik** "
-                f"dalam daftar pustakanya."
-            )
-
-        bib_df, bib_vis_html = _compute_bibliometric_cached(DG, mode_key, k_val, scope_key, min_val)
-
-        if bib_df.empty:
-            st.warning(
-                f"Tidak ditemukan kelompok berisi {k_val} jurnal dengan batas minimal {min_val}. "
-                "Coba turunkan nilai slider minimalnya menjadi 1."
-            )
-        else:
-            st.markdown(f"**Ditemukan {len(bib_df)} kelompok teratas (Orde k = {k_val}):**")
-            st.dataframe(bib_df, hide_index=True, width="stretch")
-            st.download_button(
-                f"Download Hasil {mode_key.upper()} k={k_val} (CSV)",
-                data=bib_df.to_csv(index=False).encode("utf-8-sig"),
-                file_name=f"hasil_{mode_key}_k{k_val}.csv",
-                mime="text/csv",
-            )
-            st.markdown(f"#### Visualisasi Graf Klaster (Orde k = {k_val})")
-            components.html(bib_vis_html, height=560)
-
-    with tab4:
-        st.markdown("#### Kata Kunci dari Abstrak Proposal")
-        st.code(data["kw_text"], language="text")
-        st.markdown("#### Jejak Konvergensi Power Iteration (PageRank d = 0.85)")
-        st.dataframe(summary.get("power_trace", []), hide_index=True, width="stretch")
 
 
 if __name__ == "__main__":
